@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Una flor de Pascua para ti</title>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;color:#fff4dc;
+ background:linear-gradient(#07122b,#173a5e 60%,#4d6f8f)}
+canvas{display:block;touch-action:none}
+h1{position:fixed;top:12px;left:0;right:0;margin:0;text-align:center;pointer-events:none;
+ font:700 clamp(28px,6vw,52px) 'Mountains of Christmas',cursive;text-shadow:0 2px 12px #000}
+nav{position:fixed;bottom:16px;left:0;right:0;display:flex;gap:10px;justify-content:center}
+button,a{background:#8f1220;color:#fff4dc;border:1px solid #e8b95b;border-radius:20px;padding:10px 18px;font-size:15px;cursor:pointer;text-decoration:none}
+dialog{border:0;border-radius:16px;padding:20px;text-align:center;background:#fff;color:#222}
+#qr{margin-bottom:16px}
+</style>
+</head>
+<body>
+<h1>Feliz Navidad</h1>
+<nav><button id="musica">Poner música</button><button id="verQR">Código QR</button></nav>
+<dialog id="caja"><div id="qr"></div><a id="bajar" download="qr-navidad.png">Descargar QR</a> <button onclick="caja.close()">Cerrar</button></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+// ===== CAMBIA AQUÍ =====
+document.querySelector('h1').textContent = 'Feliz Navidad';
+
+const V = (x,y,z) => new THREE.Vector3(x,y,z);
+const escena = new THREE.Scene();
+const camara = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, .1, 200);
+camara.position.set(0, 9, innerWidth < innerHeight ? 27 : 18);
+const render = new THREE.WebGLRenderer({antialias:true, alpha:true});
+render.setPixelRatio(Math.min(devicePixelRatio,2));
+render.setSize(innerWidth, innerHeight);
+document.body.prepend(render.domElement);
+
+const control = new OrbitControls(camara, render.domElement);
+control.target.set(0,4,0);
+control.enableDamping = control.autoRotate = true;
+control.autoRotateSpeed = .8;
+control.enablePan = false;
+control.minDistance = 5; control.maxDistance = 40;
+
+escena.add(new THREE.HemisphereLight(0xdde8ff, 0x402018, 1.6));
+const sol = new THREE.DirectionalLight(0xffe2b8, 2); sol.position.set(5,12,8); escena.add(sol);
+
+const mat = (color, extra={}) => new THREE.MeshStandardMaterial({color, roughness:.7, side:THREE.DoubleSide, ...extra});
+function malla(geo, m, padre=escena){ const o = new THREE.Mesh(geo,m); padre.add(o); return o; }
+
+// Textura pintada: base, venas y grano aterciopelado
+function textura(centro, borde, vena){
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0,0,256,0);
+  g.addColorStop(0,borde); g.addColorStop(.5,centro); g.addColorStop(1,borde);
+  x.fillStyle = g; x.fillRect(0,0,256,512);
+  for(let i=0;i<9000;i++){ x.fillStyle = i%2 ? '#ffffff0c' : '#00000018'; x.fillRect(Math.random()*256, Math.random()*512, 2, 2); }
+  x.strokeStyle = vena; x.lineCap = 'round';
+  const linea = (ancho,a,b,cx,cy,d,e)=>{ x.lineWidth = ancho; x.beginPath(); x.moveTo(a,b); x.quadraticCurveTo(cx,cy,d,e); x.stroke(); };
+  linea(5,128,512,132,260,128,8);
+  for(let y=470;y>70;y-=52) for(const s of [-1,1]){
+    linea(2.5,128,y,128+s*50,y-20,128+s*115,y-90);
+    linea(1,128+s*55,y-32,128+s*60,y-60,128+s*70,y-85);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+const pintar = (a,b,v) => { const t = textura(a,b,v); return new THREE.MeshPhysicalMaterial({map:t, bumpMap:t, bumpScale:.6, roughness:.75, sheen:.4, sheenColor:new THREE.Color(a), side:THREE.DoubleSide}); };
+const verde = pintar('#2f6b2c','#123d1c','#8fb36a');
+const rojoOscuro = pintar('#a80d1c','#6e0512','#d8505a');
+const rojo = pintar('#d3121f','#94061a','#f0666a');
+const rojoVivo = pintar('#ee2a2c','#b30d20','#ff8a7a');
+
+// Bráctea: punta fina, dientes laterales, pliegue central, venas hundidas y caída
+function hoja(largo, ancho, material){
+  const g = new THREE.PlaneGeometry(1,1,20,40), p = g.attributes.position;
+  const lobulo = .55 + Math.random()*.15, onda = Math.random()*6;
+  for(let i=0;i<p.count;i++){
+    const u = p.getX(i)*2, t = p.getY(i)+.5, au = Math.abs(u);
+    let w = Math.pow(Math.sin(Math.PI*Math.pow(t,.72)), .9) * Math.pow(1-t*.25, 1.2);
+    w *= 1 + .28*Math.exp(-Math.pow((t-lobulo)*16, 2));
+    const x = u * (w*ancho*.55 + .03*(1-t));
+    const z = t*largo;
+    const y = largo*(.22*Math.sin(t*2.4) - .2*t*t*t) + au*w*ancho*.18
+      - .035*Math.pow(Math.abs(Math.sin((t*9 - au*2.2)*Math.PI)), .3)*w
+      + .05*Math.sin(t*11+onda)*au*au;
+    p.setXYZ(i,x,y,z);
+  }
+  g.computeVertexNormals();
+  const h = new THREE.Group(); malla(g, material, h); return h;
+}
+function corona(padre, n, largo, ancho, material, y, giro, inclinacion){
+  for(let i=0;i<n;i++){
+    const eje = new THREE.Group(); eje.position.y = y + Math.random()*.1;
+    eje.rotation.y = i/n*Math.PI*2 + giro + (Math.random()-.5)*.45;
+    const h = hoja(largo*(.8+Math.random()*.4), ancho*(.85+Math.random()*.3), material);
+    h.rotation.set(inclinacion + (Math.random()-.5)*.3, 0, (Math.random()-.5)*.4);
+    eje.add(h); padre.add(eje);
+  }
+}
+
+const flores = [];
+[[0,7,0],[-2.6,5.2,1],[2.5,5.6,-.8],[.4,4.8,2.6],[-.6,5,-2.6]].forEach(([x,y,z],k)=>{
+  const tallo = new THREE.CatmullRomCurve3([V(0,1,0), V(x*.3,y*.6,z*.3), V(x,y,z)]);
+  malla(new THREE.TubeGeometry(tallo,20,.12,6), mat(0x3f6b2a));
+  const f = new THREE.Group(); f.position.set(x,y,z); f.rotation.set(z*.12,0,-x*.12);
+  corona(f,6,2.9,1.6,verde,-.6,.3,.12);
+  corona(f,7,2.7,1.25,rojoOscuro,0,0,.02);
+  corona(f,6,2.1,1,rojo,.14,.5,-.22);
+  corona(f,6,1.35,.62,rojoVivo,.26,.2,-.5);
+  corona(f,5,.7,.3,rojoVivo,.34,.8,-.8);
+  for(let i=0;i<13;i++){ // ciatios: copita verde, glándula amarilla y estigmas rojos
+    const ang = i*2.4, r = .1*Math.sqrt(i), c = new THREE.Group();
+    c.position.set(Math.cos(ang)*r, .42 - r*.2, Math.sin(ang)*r); f.add(c);
+    malla(new THREE.SphereGeometry(.09,12,12), mat(0x8fae35), c).scale.y = 1.35;
+    malla(new THREE.SphereGeometry(.045,8,8), mat(0xffc81e,{roughness:.3}), c).position.set(.08,.05,0);
+    for(let j=0;j<3;j++) malla(new THREE.SphereGeometry(.022,6,6), mat(0xc81e1e), c).position.set((j-1)*.035,.15+(j%2)*.04,0);
+  }
+  f.userData = {base:f.rotation.clone(), fase:k*1.7};
+  escena.add(f); flores.push(f);
+});
+
+// Maceta, lazo dorado, nieve del suelo y pinos
+const oro = mat(0xe8b95b,{metalness:.6,roughness:.3});
+malla(new THREE.CylinderGeometry(2,1.5,2.6,32), mat(0x8f1220)).position.y = .2;
+malla(new THREE.CylinderGeometry(2.15,2.15,.35,32), oro).position.y = 1.5;
+[-1,1].forEach(s=>{ const l = malla(new THREE.TorusGeometry(.5,.15,8,24), oro); l.position.set(s*.5,.5,1.9); l.scale.y=.6; l.rotation.z=s*.4; });
+malla(new THREE.CircleGeometry(14,48), mat(0xe6eef8)).rotation.x = -Math.PI/2;
+escena.children.at(-1).position.y = -1.1;
+const colores = [0xffd34d,0xff4d4d,0x58c8ff,0x7dff7d], luces = [];
+for(let i=0;i<9;i++){
+  const a = i/9*Math.PI*2, x = Math.cos(a)*12, z = Math.sin(a)*12;
+  for(let j=0;j<3;j++) malla(new THREE.ConeGeometry(1.8-j*.4,2,10), mat(0x123d2c)).position.set(x,j*1.1,z);
+  malla(new THREE.SphereGeometry(.25), new THREE.MeshBasicMaterial({color:0xffd34d})).position.set(x,3.4,z);
+}
+for(let i=0;i<40;i++){
+  const a = i/40*Math.PI*2;
+  const b = malla(new THREE.SphereGeometry(.16), new THREE.MeshBasicMaterial({color:colores[i%4]}));
+  b.position.set(Math.cos(a)*7, -.8, Math.sin(a)*7); luces.push(b);
+}
+
+// Nieve
+const N = 900, pos = new Float32Array(N*3).map((_,i)=> i%3==1 ? Math.random()*22 : (Math.random()-.5)*34);
+const gn = new THREE.BufferGeometry(); gn.setAttribute('position', new THREE.BufferAttribute(pos,3));
+escena.add(new THREE.Points(gn, new THREE.PointsMaterial({color:0xffffff,size:.12,transparent:true,opacity:.85})));
+
+render.setAnimationLoop(ms=>{
+  const t = ms/1000, viento = Math.sin(t*.6)*.5 + .7;
+  flores.forEach(f=>{ const {base,fase} = f.userData;
+    f.rotation.z = base.z + Math.sin(t*1.8+fase)*.06*viento;
+    f.rotation.x = base.x + Math.cos(t*1.3+fase)*.04*viento; });
+  for(let i=0;i<N;i++){
+    pos[i*3] += Math.sin(t+i)*.004 + viento*.006;
+    pos[i*3+1] -= .02;
+    if(pos[i*3+1] < -1){ pos[i*3+1] = 22; pos[i*3] = (Math.random()-.5)*34; }
+  }
+  gn.attributes.position.needsUpdate = true;
+  luces.forEach((l,i)=> l.scale.setScalar(.8 + .4*Math.max(0,Math.sin(t*3+i*1.6))));
+  control.update(); render.render(escena,camara);
+});
+addEventListener('resize',()=>{ camara.aspect = innerWidth/innerHeight; camara.updateProjectionMatrix(); render.setSize(innerWidth,innerHeight); });
+
+// Música: "Jingle Bells" (dominio público) generada con campanitas
+const notas = {C:262,D:294,E:330,F:349,G:392};
+const melodia = "E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 E1 D1 D1 E1 D2 G2 E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 G1 G1 F1 D1 C4".split(' ');
+const boton = document.querySelector('#musica');
+let audio, reloj;
+function tocar(){
+  let t = audio.currentTime + .1;
+  for(const n of melodia){
+    const d = parseFloat(n.slice(1))*.28;
+    [1,2].forEach(m=>{
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = notas[n[0]]*2*m;
+      g.gain.setValueAtTime(.18/(m*m), t); g.gain.exponentialRampToValueAtTime(.001, t+d+.3);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t+d+.3);
+    });
+    t += d;
+  }
+  reloj = setTimeout(tocar, (t-audio.currentTime+1)*1000);
+}
+boton.onclick = ()=>{
+  if(audio){ clearTimeout(reloj); audio.close(); audio = null; boton.textContent = 'Poner música'; }
+  else { audio = new AudioContext(); tocar(); boton.textContent = 'Quitar música'; }
+};
+
+// QR con la dirección donde esté publicada la página
+const caja = document.querySelector('#caja');
+document.querySelector('#verQR').onclick = ()=>{
+  const q = document.querySelector('#qr'); q.innerHTML = '';
+  new QRCode(q, {text:location.href, width:240, height:240});
+  document.querySelector('#bajar').href = q.querySelector('canvas').toDataURL();
+  caja.showModal();
+};
+</script>
+</body>
+</html>
